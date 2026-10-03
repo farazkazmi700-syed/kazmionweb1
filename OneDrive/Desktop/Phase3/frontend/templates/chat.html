@@ -23,9 +23,9 @@
     </div>
 
     <nav class="sidebar-menu" aria-label="Main navigation">
+      <a class="menu-item analytics-menu-item" href="/analytics">Analytics</a>
       <a class="menu-item active" href="/chat" aria-current="page">Chat</a>
       <a class="menu-item feedback-menu-item" href="/feedback">Feedback</a>
-      <a class="menu-item analytics-menu-item" href="/analytics">Analytics</a>
     </nav>
 
     <!-- Signed-in user details and logout action. -->
@@ -68,16 +68,19 @@
   <!-- Main chat workspace. -->
   <main class="chat-main" tabindex="-1">
     <!-- Chat header shows active chat title and server status. -->
-    <header class="chat-header">
-      <div class="chat-title">
-        <span id="current-session-title">New Chat</span>
+      <header class="chat-header chat-page-topbar">
+        <div class="chat-title">
+          <div class="chat-title-text">
+            <h1>Chat</h1>
+            
+          </div>
+        </div>
         <span class="model-badge">LLaMA 3</span>
-      </div>
-      <div class="connection-status" id="connection-status" title="Server status">
-        <span class="status-dot"></span>
-        <span class="status-text">Checking...</span>
-      </div>
-    </header>
+        <div class="connection-status" id="connection-status" title="Server status">
+          <span class="status-dot"></span>
+          <span class="status-text">Checking...</span>
+        </div>
+      </header>
 
     <!-- Conversation messages render here. -->
     <div class="messages-container" id="messages-container">

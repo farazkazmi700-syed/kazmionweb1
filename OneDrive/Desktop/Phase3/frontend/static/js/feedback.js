@@ -16,11 +16,6 @@ const feedbackPage = {
 
     feedbackPage.updateTargetBadge();
 
-    const errorEl = document.getElementById('feedback-error');
-    if (!feedbackPage.currentMessageId) {
-      errorEl.textContent = 'You can submit general feedback here, or rate a specific chatbot response from the chat page.';
-    }
-
     document.querySelectorAll('.star').forEach(star => {
       star.addEventListener('click', () => {
         feedbackPage.setRating(parseInt(star.dataset.value, 10));
