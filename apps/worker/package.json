@@ -1,0 +1,15 @@
+{
+  "name": "@sellerscope/worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "bullmq": "^5.71.0",
+    "zod": "^4.3.0",
+    "@sellerscope/api": "workspace:*"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "@sellerscope/mcp",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "zod": "^4.3.0"
+  }
+}

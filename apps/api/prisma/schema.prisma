@@ -1,0 +1,424 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum Plan {
+  FREE
+  STARTER
+  GROWTH
+  PRO
+}
+
+enum Provider {
+  DEMO
+  ETSY
+  GOOGLE
+  PRINTIFY
+  PRINTFUL
+}
+
+enum ShopStatus {
+  ACTIVE
+  NEEDS_REAUTH
+  DISCONNECTED
+}
+
+enum TokenPurpose {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+model User {
+  id              String        @id @default(uuid()) @db.Uuid
+  email           String        @unique
+  passwordHash    String?
+  emailVerifiedAt DateTime?
+  role            Role          @default(USER)
+  createdAt       DateTime      @default(now())
+  accounts        Account[]
+  sessions        Session[]
+  tokens          AuthToken[]
+  shops           Shop[]
+  subscription    Subscription?
+  apiTokens       ApiToken[]
+
+  keywordFolders       KeywordFolder[]
+  keywordLists         KeywordList[]
+  keywordAccess        KeywordAccess[]
+  savedKeywordSearches SavedKeywordSearch[]
+
+  @@map("users")
+}
+
+model Account {
+  id                String    @id @default(uuid()) @db.Uuid
+  userId            String    @db.Uuid
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider          Provider
+  subject           String
+  sealedCredentials Bytes?
+  keyId             String?
+  expiresAt         DateTime?
+  scopes            String[]
+  shops             Shop[]
+
+  @@unique([provider, subject])
+  @@unique([userId, id])
+  @@map("accounts")
+}
+
+model Session {
+  id          String            @id @default(uuid()) @db.Uuid
+  userId      String            @db.Uuid
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshHash String            @unique
+  deviceLabel String?
+  createdAt   DateTime          @default(now())
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  rotations   SessionRotation[]
+
+  @@unique([userId, id])
+  @@map("sessions")
+}
+
+model SessionRotation {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @db.Uuid
+  sessionId   String   @db.Uuid
+  session     Session  @relation(fields: [userId, sessionId], references: [userId, id], onDelete: Cascade)
+  refreshHash String   @unique
+  consumedAt  DateTime @default(now())
+
+  @@index([userId, sessionId])
+  @@map("session_rotations")
+}
+
+model AuthToken {
+  id         String       @id @default(uuid()) @db.Uuid
+  userId     String       @db.Uuid
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose    TokenPurpose
+  tokenHash  String       @unique
+  expiresAt  DateTime
+  consumedAt DateTime?
+
+  @@index([userId, purpose, expiresAt])
+  @@map("auth_tokens")
+}
+
+model Subscription {
+  userId               String    @id @db.Uuid
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan                 Plan      @default(FREE)
+  stripeCustomerId     String?   @unique
+  stripeSubscriptionId String?   @unique
+  status               String
+  currentPeriodEndsAt  DateTime?
+  updatedAt            DateTime  @updatedAt
+
+  @@map("subscriptions")
+}
+
+enum ShopSyncStatus {
+  IDLE
+  QUEUED
+  RUNNING
+  COMPLETE
+  FAILED
+}
+
+model Shop {
+  id                String            @id @default(uuid()) @db.Uuid
+  userId            String            @db.Uuid
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId         String?           @db.Uuid
+  account           Account?          @relation(fields: [userId, accountId], references: [userId, id], onDelete: NoAction)
+  provider          Provider
+  externalId        String
+  name              String
+  currency          String            @db.Char(3)
+  status            ShopStatus        @default(ACTIVE)
+  lastSyncedAt      DateTime?
+  createdAt         DateTime          @default(now())
+  listings          Listing[]
+  orders            Order[]
+  providerCreatedAt DateTime?
+  reviewCount       Int?
+  reviewAverage     Float?
+  syncStatus        ShopSyncStatus    @default(IDLE)
+  syncVersion       Int               @default(0)
+  syncStep          Int               @default(0)
+  syncOffset        Int               @default(0)
+  syncWindow        Int               @default(0)
+  syncStartedAt     DateTime?
+  syncRequestedAt   DateTime?
+  ledgerEntries     ShopLedgerEntry[]
+  reviews           ShopReview[]
+
+  @@unique([userId, id])
+  @@unique([userId, provider, externalId])
+  @@index([status, syncStatus, lastSyncedAt])
+  @@map("shops")
+}
+
+model Listing {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  shopId     String   @db.Uuid
+  shop       Shop     @relation(fields: [userId, shopId], references: [userId, id], onDelete: Cascade)
+  externalId String
+  title      String
+  tags       String[]
+  priceMinor BigInt
+  currency   String   @db.Char(3)
+  syncedAt   DateTime
+
+  @@unique([userId, shopId, externalId])
+  @@map("listings")
+}
+
+model Order {
+  id              String      @id @default(uuid()) @db.Uuid
+  userId          String      @db.Uuid
+  shopId          String      @db.Uuid
+  shop            Shop        @relation(fields: [userId, shopId], references: [userId, id], onDelete: Cascade)
+  externalId      String
+  currency        String      @db.Char(3)
+  netRevenueMinor BigInt
+  orderedAt       DateTime
+  items           OrderItem[]
+  fees            Fee[]
+
+  @@unique([userId, id])
+  @@unique([userId, shopId, externalId])
+  @@index([userId, shopId, orderedAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id          String  @id @default(uuid()) @db.Uuid
+  userId      String  @db.Uuid
+  orderId     String  @db.Uuid
+  order       Order   @relation(fields: [userId, orderId], references: [userId, id], onDelete: Cascade)
+  externalId  String
+  listingRef  String?
+  quantity    Int
+  amountMinor BigInt
+
+  @@unique([userId, orderId, externalId])
+  @@map("order_items")
+}
+
+model Fee {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @db.Uuid
+  orderId     String   @db.Uuid
+  order       Order    @relation(fields: [userId, orderId], references: [userId, id], onDelete: Cascade)
+  externalId  String
+  kind        String
+  amountMinor BigInt
+  currency    String   @db.Char(3)
+  postedAt    DateTime
+
+  @@unique([userId, orderId, externalId])
+  @@map("fees")
+}
+
+model MarketShop {
+  id         String          @id @default(uuid()) @db.Uuid
+  provider   Provider
+  externalId String
+  name       String
+  observedAt DateTime
+  listings   MarketListing[]
+
+  @@unique([provider, externalId])
+  @@map("market_shops")
+}
+
+model MarketListing {
+  id           String            @id @default(uuid()) @db.Uuid
+  marketShopId String            @db.Uuid
+  shop         MarketShop        @relation(fields: [marketShopId], references: [id], onDelete: Restrict)
+  externalId   String
+  title        String
+  tags         String[]
+  priceMinor   BigInt
+  currency     String            @db.Char(3)
+  observedAt   DateTime
+  snapshots    ListingSnapshot[]
+
+  @@unique([marketShopId, externalId])
+  @@map("market_listings")
+}
+
+model ListingSnapshot {
+  id           String        @id @default(uuid()) @db.Uuid
+  listingId    String        @db.Uuid
+  listing      MarketListing @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  observedAt   DateTime
+  modelVersion String
+  evidence     Json
+  estimates    Json
+
+  @@unique([listingId, observedAt, modelVersion])
+  @@map("listing_snapshots")
+}
+
+model Keyword {
+  id          String          @id @default(uuid()) @db.Uuid
+  provider    Provider
+  normalized  String
+  locale      String
+  categoryKey String
+  metrics     KeywordMetric[]
+
+  suggestible Boolean           @default(false)
+  detail      Json?
+  access      KeywordAccess[]
+  listItems   KeywordListItem[]
+
+  @@unique([provider, normalized, locale, categoryKey])
+  @@map("keywords")
+}
+
+model KeywordMetric {
+  id           String   @id @default(uuid()) @db.Uuid
+  keywordId    String   @db.Uuid
+  keyword      Keyword  @relation(fields: [keywordId], references: [id], onDelete: Restrict)
+  observedAt   DateTime
+  modelVersion String
+  evidence     Json
+  estimates    Json
+
+  @@unique([keywordId, observedAt, modelVersion])
+  @@map("keyword_metrics")
+}
+
+model ApiToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  label     String
+  scopes    String[]
+  createdAt DateTime  @default(now())
+  expiresAt DateTime?
+  revokedAt DateTime?
+
+  @@index([userId, revokedAt])
+  @@map("api_tokens")
+}
+
+model ShopLedgerEntry {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @db.Uuid
+  shopId        String   @db.Uuid
+  shop          Shop     @relation(fields: [userId, shopId], references: [userId, id], onDelete: Cascade)
+  externalId    String
+  amountMinor   BigInt
+  currency      String   @db.Char(3)
+  kind          String
+  referenceId   String?
+  referenceType String?
+  postedAt      DateTime
+
+  @@unique([userId, shopId, externalId])
+  @@map("shop_ledger_entries")
+}
+
+model ShopReview {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  shopId     String   @db.Uuid
+  shop       Shop     @relation(fields: [userId, shopId], references: [userId, id], onDelete: Cascade)
+  externalId String
+  listingRef String
+  rating     Int
+  postedAt   DateTime
+
+  @@unique([userId, shopId, externalId])
+  @@map("shop_reviews")
+}
+
+model KeywordSearchCache {
+  key        String   @id
+  payload    Json
+  freshUntil DateTime
+
+  @@index([freshUntil])
+  @@map("keyword_search_cache")
+}
+
+model KeywordAccess {
+  userId       String  @db.Uuid
+  user         User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  keywordId    String  @db.Uuid
+  keyword      Keyword @relation(fields: [keywordId], references: [id], onDelete: Cascade)
+  tracked      Boolean @default(false)
+  unlockedFree Boolean @default(false)
+
+  @@id([userId, keywordId])
+  @@index([tracked, keywordId])
+  @@map("keyword_access")
+}
+
+model KeywordFolder {
+  id     String        @id @default(uuid()) @db.Uuid
+  userId String        @db.Uuid
+  user   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name   String        @db.VarChar(80)
+  lists  KeywordList[]
+
+  @@unique([userId, id])
+  @@unique([userId, name])
+  @@map("keyword_folders")
+}
+
+model KeywordList {
+  id       String            @id @default(uuid()) @db.Uuid
+  userId   String            @db.Uuid
+  user     User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  folderId String?           @db.Uuid
+  folder   KeywordFolder?    @relation(fields: [userId, folderId], references: [userId, id], onDelete: NoAction)
+  name     String            @db.VarChar(80)
+  items    KeywordListItem[]
+
+  @@unique([userId, id])
+  @@unique([userId, name])
+  @@map("keyword_lists")
+}
+
+model KeywordListItem {
+  userId    String      @db.Uuid
+  listId    String      @db.Uuid
+  list      KeywordList @relation(fields: [userId, listId], references: [userId, id], onDelete: Cascade)
+  keywordId String      @db.Uuid
+  keyword   Keyword     @relation(fields: [keywordId], references: [id], onDelete: Cascade)
+  addedAt   DateTime    @default(now())
+
+  @@id([userId, listId, keywordId])
+  @@map("keyword_list_items")
+}
+
+model SavedKeywordSearch {
+  id         String @id @default(uuid()) @db.Uuid
+  userId     String @db.Uuid
+  user       User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String @db.VarChar(80)
+  parameters Json
+
+  @@unique([userId, name])
+  @@map("saved_keyword_searches")
+}
