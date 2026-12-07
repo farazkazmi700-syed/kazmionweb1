@@ -25,7 +25,9 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { track } from './telemetry'
 import { useAuth } from './auth'
+import { WatchTargetButton } from './watch-ui'
 import { numeral, parameters, price, useKeywordLibrary } from './keyword-ui'
 
 type Draft = Record<string, string>
@@ -227,6 +229,11 @@ function KeywordTable({
                   >
                     <Bookmark size={17} aria-hidden />
                   </button>
+                  <WatchTargetButton
+                    kind="KEYWORD"
+                    id={row.id}
+                    name={row.keyword}
+                  />
                 </td>
               </tr>
             )
@@ -309,10 +316,13 @@ export function KeywordFinder() {
   }
   const results = useInfiniteQuery({
     queryKey: ['keyword-results', auth.user?.id, serialized],
-    queryFn: ({ pageParam }) =>
-      auth.request<KeywordResults>(
+    queryFn: async ({ pageParam }) => {
+      const response = await auth.request<KeywordResults>(
         '/keywords/search?' + parameters({ ...filter, cursor: pageParam }),
-      ),
+      )
+      if (!pageParam) track('keyword_research_completed')
+      return response
+    },
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled: Boolean(filter),
@@ -324,6 +334,7 @@ export function KeywordFinder() {
         responseType: 'text',
       }),
     onSuccess: (csv) => {
+      track('report_exported')
       const url = URL.createObjectURL(
         new Blob([csv], { type: 'text/csv;charset=utf-8' }),
       )
@@ -354,6 +365,7 @@ export function KeywordFinder() {
       return
     }
     setValidation('')
+    track('search')
     setParams(parameters(checked.data))
   }
   const sort = (column: string) => {

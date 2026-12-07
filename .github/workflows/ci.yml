@@ -23,15 +23,35 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - run: pnpm audit --audit-level high
-      - run: cp .env.example .env && docker compose up -d --wait db redis mail
+      - name: Scan source for secrets
+        run: |
+          scan_dir="$RUNNER_TEMP/kazlytics-scan"
+          mkdir -p "$scan_dir"
+          git archive HEAD -- apps packages deploy scripts docs e2e .github .env.example Dockerfile compose.yaml compose.services.yaml | tar -xf - -C "$scan_dir"
+          docker run --rm -v "$scan_dir:/scan:ro" ghcr.io/gitleaks/gitleaks:v8.28.0 dir /scan --redact=100 --no-banner
+      - name: Generate production SBOMs
+        run: pnpm sbom --sbom-format cyclonedx --prod --filter '@sellerscope/*' --split --out 'test-results/sbom/%s.cdx.json'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: production-sbom
+          path: test-results/sbom/
+          if-no-files-found: error
+      - run: cp .env.example .env && docker compose -f compose.services.yaml up -d --wait db redis mail
       - run: pnpm --filter @sellerscope/api db:migrate
         env:
           DATABASE_URL: postgresql://sellerscope:sellerscope@127.0.0.1:5432/sellerscope
       - run: pnpm test:integration
+      - run: node scripts/release-load.mjs
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
-      - run: docker compose up -d --build --wait
+        env:
+          KAZLYTICS_SITE_AUDIT: '1'
+      - run: docker compose -f compose.services.yaml up -d --build --wait
       - run: curl --fail http://localhost:5173/api/v1/health/ready
+      - name: Verify the single-container package
+        run: |
+          docker build --target standalone --build-arg WORKSPACE_IMAGE=sellerscope-dev:local -t kazlytics:standalone .
+          node scripts/standalone-check.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

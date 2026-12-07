@@ -4,12 +4,13 @@ import { hashPassword } from '../dist/tokens.js'
 const [mode, email] = process.argv.slice(2)
 const db = new PrismaClient()
 try {
-  if (mode === 'create') {
+  if (mode === 'create' || mode === 'admin') {
     await db.user.create({
       data: {
         email,
         passwordHash: await hashPassword('BrowserShops123!'),
         emailVerifiedAt: new Date(),
+        ...(mode === 'admin' && { role: 'ADMIN' }),
         subscription: { create: { plan: 'PRO', status: 'active' } },
       },
     })

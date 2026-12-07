@@ -30,3 +30,10 @@ Planned property tests cover finite bounds, monotonicity of niche score with fix
 The demo provider synthesizes 12 complete months and calibration anchors. Demo estimates are labeled on the result and its detail. The Etsy Open API returns matching listing counts for the country and category, while the selected language filters the sampled listings when Etsy provides a language. The provider uses at most 50 unique listings and avoids duplicating listing IDs. Live search and click estimates remain unknown without licensed calibration. Competition and demand reweight available signals. Unfetched live related queries have no observed match count. Currency aggregation uses the sample's first currency and excludes mixed-currency prices from that average and distribution.
 
 Live charts show the latest daily observation from each complete month. Gaps remain unknown and reduce confidence. Related phrases come from observed tags and title n-grams, ranked with TF-IDF and trigram similarity. Gap analysis compares owner-scoped listing titles and tags and prioritizes related terms with known niche scores.
+
+
+## Phase 4 evidence and display
+
+The deterministic demo generates review velocity and uses category review rates to derive monthly sales. Revenue multiplies those estimates by observed synthetic prices. Visibility averages reciprocal log ranked positions, conversion uses synthetic listing visits, and the bestseller proxy uses each category's 95th-percentile cutoff. Historical values precede the current observation and remain unknown before a listing's creation.
+
+Etsy Open API records supply public price, favorites, shop metadata and review observations. Without sufficient calibrated or historical evidence, live sales, revenue, conversion, demand and visibility remain unknown. Live price history keeps currency boundaries. Opportunity rank combines owned-shop listing phrase affinity, category review-velocity growth and competition in demo mode. Live opportunity ranking uses available Phase 3 demand and competition observations connected to the owner's listing phrases.

@@ -1,10 +1,14 @@
 # Third-party dependencies
 
-The table inventories the packages installed by the Phase 3 lockfile on Linux x64. The lockfile records platform-specific optional packages for other environments. Regenerate the inventory after dependency updates with `pnpm licenses list --json --recursive`.
+The table inventories the packages installed by the Phase 4 lockfile on Linux x64. The lockfile records platform-specific optional packages for other environments. Regenerate the inventory after dependency updates with `pnpm licenses list --json --recursive`.
 
 The accessibility requirement uses axe and its Playwright adapter under MPL-2.0. Lightning CSS is an optional dependency of the Vite toolchain under MPL-2.0. Browserslist data in caniuse-lite is CC-BY-4.0. These licenses apply to development tooling and its data.
 
 Container services are PostgreSQL (PostgreSQL License), Redis 7.2 (BSD-3-Clause), and Mailpit (MIT). The Compose image tags control the exact service versions.
+
+Phase 7 adds the official `@modelcontextprotocol/sdk` TypeScript SDK (1.32.2, MIT) for Streamable HTTP and protocol integration testing.
+
+Phase 8 adds `stripe` (23.2.0, MIT) for billing and `@mdx-js/mdx` (3.1.1, MIT) for prerendering the repository-owned guide.
 
 The high-severity dependency audit passed. The registry reports the following moderate advisory for the specified NestJS 10 major version.
 
@@ -128,7 +132,9 @@ The high-severity dependency audit passed. The registry reports the following mo
 | `@standard-schema/spec` | 1.1.0 | MIT |
 | `@tanstack/query-core` | 5.108.4 | MIT |
 | `@tanstack/react-query` | 5.108.4 | MIT |
+| `@tanstack/react-table` | 8.21.3 | MIT |
 | `@tanstack/react-virtual` | 3.14.29 | MIT |
+| `@tanstack/table-core` | 8.21.3 | MIT |
 | `@tanstack/virtual-core` | 3.19.14 | MIT |
 | `@tokenizer/inflate` | 0.4.1 | MIT |
 | `@tokenizer/token` | 0.3.0 | MIT |
@@ -593,3 +599,18 @@ The high-severity dependency audit passed. The registry reports the following mo
 | `yargs-parser` | 21.1.1 | ISC |
 | `yocto-queue` | 0.1.0 | MIT |
 | `zod` | 4.6.7 | MIT |
+
+
+The Kazlytics public site and workspace self-host the Latin Inter variable font from Google Fonts under the SIL Open Font License 1.1. The license ships with the font. [Inter license](../apps/web/public/kazlytics/inter-license.txt)
+
+Optional Turnstile verifies the support form through Cloudflare Siteverify. Optional Google Analytics loads only after analytics consent. Neither requires a new runtime package.
+
+## Release verification tools
+
+| Tool | Version | License | Use |
+| --- | --- | --- | --- |
+| [Gitleaks](https://github.com/gitleaks/gitleaks) | 8.28.0 | MIT | Source scan in CI |
+| [Grafana k6](https://github.com/grafana/k6) | 1.2.3 | AGPL-3.0 | Search load test in CI and local QA |
+| [Lighthouse](https://github.com/GoogleChrome/lighthouse) | 13.6.0 | Apache-2.0 | Local public-page performance measurements |
+
+The standalone image bundles the [PostgreSQL 16](https://www.postgresql.org/about/licence/) runtime under the PostgreSQL License, [Redis 7.2](https://github.com/redis/redis/blob/7.2/COPYING) under BSD-3-Clause, [NGINX Open Source](https://nginx.org/LICENSE) under BSD-2-Clause, and [Mailpit 1.27](https://github.com/axllent/mailpit/blob/v1.27.0/LICENSE) under MIT. Mailpit is used for local email testing.

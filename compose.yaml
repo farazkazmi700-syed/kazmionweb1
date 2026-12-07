@@ -1,90 +1,25 @@
-x-app: &app
-  image: sellerscope-dev:local
-  init: true
-  pull_policy: never
-
+name: kazlytics
 services:
-  db:
-    image: postgres:16-alpine
+  kazlytics:
+    image: kazlytics:standalone
+    build:
+      context: .
+      target: standalone
+      args:
+        SITE_URL: ${KAZLYTICS_SITE_URL:-}
+        GA4_MEASUREMENT_ID: ${KAZLYTICS_GA4_MEASUREMENT_ID:-}
+        GOOGLE_SITE_VERIFICATION: ${KAZLYTICS_GOOGLE_SITE_VERIFICATION:-}
+    env_file:
+      - path: .env.standalone
+        required: false
     environment:
-      POSTGRES_USER: sellerscope
-      POSTGRES_PASSWORD: sellerscope
-      POSTGRES_DB: sellerscope
-    ports: ['127.0.0.1:5432:5432']
-    volumes: [seller-db:/var/lib/postgresql/data]
-    healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U sellerscope -d sellerscope']
-      interval: 3s
-      timeout: 3s
-      retries: 20
-  redis:
-    image: redis:7.2-alpine
-    ports: ['127.0.0.1:6379:6379']
-    volumes: [seller-redis:/data]
-    healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
-      interval: 3s
-      timeout: 3s
-      retries: 20
-  mail:
-    image: axllent/mailpit:v1.27
-    ports: ['127.0.0.1:1025:1025', '127.0.0.1:8025:8025']
-  api:
-    <<: *app
-    build: .
-    pull_policy: build
-    env_file: .env
-    environment:
-      DATABASE_URL: postgresql://sellerscope:sellerscope@db:5432/sellerscope
-      REDIS_URL: redis://redis:6379
-      SMTP_URL: smtp://mail:1025
-    command:
-      [
-        'sh',
-        '-c',
-        'pnpm --filter @sellerscope/api db:migrate && pnpm --filter @sellerscope/api db:seed && exec node apps/api/dist/main.js',
-      ]
-    depends_on:
-      db: { condition: service_healthy }
-      redis: { condition: service_healthy }
-      mail: { condition: service_started }
-    healthcheck:
-      test:
-        [
-          'CMD',
-          'node',
-          '-e',
-          "fetch('http://localhost:3000/api/v1/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
-        ]
-      interval: 5s
-      timeout: 4s
-      retries: 25
-  web:
-    <<: *app
-    environment:
-      API_PROXY: http://api:3000
-    command: ['pnpm', '--filter', '@sellerscope/web', 'start']
-    ports: ['5173:5173']
-    depends_on:
-      api: { condition: service_healthy }
-  worker:
-    <<: *app
-    env_file: .env
-    environment:
-      DATABASE_URL: postgresql://sellerscope:sellerscope@db:5432/sellerscope
-      REDIS_URL: redis://redis:6379
-      SMTP_URL: smtp://mail:1025
-    command: ['node', 'apps/worker/dist/main.js']
-    depends_on:
-      redis: { condition: service_healthy }
-      api: { condition: service_healthy }
-  mcp:
-    <<: *app
-    command: ['node', 'apps/mcp/dist/main.js']
-    ports: ['127.0.0.1:3001:3001']
-    depends_on:
-      api: { condition: service_healthy }
-
+      KAZLYTICS_MAIL_BIND: 0.0.0.0:8025
+    ports:
+      - '127.0.0.1:5173:5173'
+      - '127.0.0.1:8025:8025'
+    volumes:
+      - kazlytics-data:/var/lib/postgresql/data
+    restart: unless-stopped
+    stop_grace_period: 45s
 volumes:
-  seller-db:
-  seller-redis:
+  kazlytics-data:

@@ -1,4 +1,5 @@
 import 'reflect-metadata'
+import { randomBytes } from 'node:crypto'
 import { expect, it } from 'vitest'
 import { readConfig } from './config.js'
 import { EtsyAuthorization, EtsyClient } from './etsy.js'
@@ -8,7 +9,7 @@ const config = {
   PUBLIC_ORIGIN: 'http://localhost:5173',
   DATABASE_URL: 'postgresql://localhost/test',
   REDIS_URL: 'redis://localhost',
-  JWT_SECRET: 'fixture-etsy-signing-secret-at-least-32-characters',
+  JWT_SECRET: randomBytes(32).toString('hex'),
   SMTP_URL: 'smtp://localhost:1025',
   MAIL_FROM: 'accounts@example.test',
   ETSY_KEYSTRING: 'fixture-key',

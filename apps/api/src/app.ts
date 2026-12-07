@@ -6,7 +6,6 @@ import {
   HttpCode,
   HttpException,
   Inject,
-  Injectable,
   Module,
   Param,
   Post,
@@ -14,7 +13,6 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common'
-import type { CanActivate, ExecutionContext } from '@nestjs/common'
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
 import {
   emailFormSchema,
@@ -26,9 +24,30 @@ import {
 import type { AuthResult, PublicUser } from '@sellerscope/shared'
 import type { Request, Response } from 'express'
 import { z } from 'zod'
+import { AssistantController } from './assistant.controller.js'
+import { AdminOnly } from './admin-only.js'
+import { AdminController } from './admin.controller.js'
+import { BillingController } from './billing.controller.js'
+import { BillingService } from './billing.service.js'
+import { SettingsController } from './settings.controller.js'
+import { AssistantService } from './assistant.service.js'
+import { AssistantTools } from './assistant-tools.js'
+import { McpController } from './mcp.controller.js'
 import { AuthService } from './auth.service.js'
 import { SignedIn } from './signed-in.js'
 import type { AuthenticatedRequest } from './signed-in.js'
+import { PodController } from './pod.controller.js'
+import { PodProvider } from './pod-provider.js'
+import { PodService } from './pod.service.js'
+import { ProfitController } from './profit.controller.js'
+import { ProfitService } from './profit.service.js'
+import { PublicController } from './public.controller.js'
+import { OptimizerController } from './optimizer.controller.js'
+import { OptimizerService } from './optimizer.service.js'
+import { WatchService } from './watch.service.js'
+import { MarketController } from './market.controller.js'
+import { MarketProvider } from './market-provider.js'
+import { MarketService } from './market.service.js'
 import { KeywordController } from './keyword.controller.js'
 import { KeywordProvider } from './keyword-provider.js'
 import { KeywordsService } from './keywords.service.js'
@@ -52,19 +71,6 @@ import {
 const device = (request: Request) =>
   request.get('user-agent')?.slice(0, 200) ?? null
 const data = <T>(value: T) => ({ data: value })
-
-@Injectable()
-class AdminOnly implements CanActivate {
-  constructor(private readonly auth: AuthService) {}
-  canActivate(context: ExecutionContext) {
-    this.auth.requireRole(
-      'ADMIN',
-      context.switchToHttp().getRequest<AuthenticatedRequest>().principal.user
-        .role,
-    )
-    return true
-  }
-}
 
 @ApiTags('auth')
 @Controller('auth')
@@ -479,6 +485,16 @@ class AccountController {
     AccountController,
     ShopsController,
     KeywordController,
+    MarketController,
+    OptimizerController,
+    PublicController,
+    ProfitController,
+    PodController,
+    AssistantController,
+    McpController,
+    BillingController,
+    AdminController,
+    SettingsController,
   ],
   providers: [
     { provide: CONFIG, useFactory: () => readConfig() },
@@ -493,6 +509,16 @@ class AccountController {
     KeywordProvider,
     KeywordsService,
     KeywordLibraryService,
+    MarketProvider,
+    MarketService,
+    OptimizerService,
+    ProfitService,
+    PodProvider,
+    PodService,
+    WatchService,
+    AssistantService,
+    AssistantTools,
+    BillingService,
     SignedIn,
     AdminOnly,
   ],

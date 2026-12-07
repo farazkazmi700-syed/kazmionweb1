@@ -70,3 +70,11 @@ export type ShopsResult = {
 }
 
 export * from './keywords.js'
+
+export * from './market.js'
+
+export * from './optimizer.js'
+
+export * from './profit.js'
+export * from './assistant.js'
+export * from './plans.js'

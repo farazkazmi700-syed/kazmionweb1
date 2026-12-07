@@ -74,8 +74,8 @@ export class Mailer {
   ) {
     const subject =
       kind === 'verify-email'
-        ? 'Verify your SellerScope email'
-        : 'Reset your SellerScope password'
+        ? 'Verify your Kazlytics email'
+        : 'Reset your Kazlytics password'
     const url = new URL('/' + kind, this.config.PUBLIC_ORIGIN)
     url.hash = new URLSearchParams({ token }).toString()
     await this.transport.sendMail({
@@ -87,6 +87,36 @@ export class Mailer {
         ' using this link:\n\n' +
         url.href +
         '\n\nIf you didn’t request this, you can ignore this message.',
+    })
+  }
+  async sendSupport(
+    to: string,
+    replyTo: string,
+    topic: 'support' | 'feedback' | 'privacy',
+    text: string,
+  ) {
+    await this.transport.sendMail({
+      from: this.config.MAIL_FROM,
+      to,
+      replyTo,
+      subject: 'Kazlytics ' + topic + ' request',
+      text,
+    })
+  }
+
+  async sendWatchDigest(email: string, lines: string[]) {
+    const url = new URL('/app/watch', this.config.PUBLIC_ORIGIN)
+    await this.transport.sendMail({
+      from: this.config.MAIL_FROM,
+      to: email,
+      subject: 'Kazlytics competitor watch digest',
+      text: [
+        'Changes from your watched items',
+        ...lines,
+        '',
+        'Open Competitor Watch to manage email preferences:',
+        url.href,
+      ].join('\n'),
     })
   }
 }

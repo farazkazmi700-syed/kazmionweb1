@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import { Prisma } from '@prisma/client'
 import type { User } from '@prisma/client'
+import { plans } from '@sellerscope/shared'
 import type { ConnectedShop, ShopsResult } from '@sellerscope/shared'
 import { z } from 'zod'
 import {
@@ -12,6 +13,7 @@ import {
 } from './etsy.js'
 import type { profileSchema } from './etsy.js'
 import { problem } from './http.js'
+import { ownerPlan } from './entitlements.js'
 import { Cache, Database } from './infra.js'
 import { ShopQueue, syncSteps } from './shop-queue.js'
 import type { SyncPayload } from './shop-queue.js'
@@ -121,14 +123,7 @@ export class ShopsService {
   }
 
   private async limit(tx: Tx, userId: string) {
-    const plan =
-      (
-        await tx.subscription.findUnique({
-          where: { userId },
-          select: { plan: true },
-        })
-      )?.plan ?? 'FREE'
-    return plan === 'PRO' ? null : plan === 'GROWTH' ? 3 : 1
+    return plans[await ownerPlan(tx, userId)].shopLimit
   }
 
   private async lockUser(tx: Tx, userId: string) {
@@ -262,7 +257,7 @@ export class ShopsService {
       }
       const where = { userId_id: { userId, id } }
       if (deleteData) await tx.shop.delete({ where })
-      else
+      else {
         await tx.shop.update({
           where,
           data: {
@@ -276,6 +271,11 @@ export class ShopsService {
             syncStartedAt: null,
           },
         })
+        await tx.podConnection.updateMany({
+          where: { userId, shopId: id, secret: { not: null } },
+          data: { secret: null, position: 0, version: { increment: 1 } },
+        })
+      }
       if (
         shop.accountId &&
         !(await tx.shop.count({

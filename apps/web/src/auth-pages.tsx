@@ -19,6 +19,7 @@ import {
   useSearchParams,
 } from 'react-router-dom'
 import { api, ApiFailure } from './api'
+import { track } from './telemetry'
 import { useAuth } from './auth'
 
 type Mode = 'login' | 'signup' | 'forgot' | 'resend' | 'verify' | 'reset'
@@ -26,7 +27,7 @@ const descriptions = {
   login: ['Welcome back', 'Sign in to your seller workspace.', 'Sign in'],
   signup: [
     'Create an account',
-    'Start your SellerScope workspace.',
+    'Start your Kazlytics workspace.',
     'Create account',
   ],
   forgot: [
@@ -46,7 +47,7 @@ const descriptions = {
   ],
   reset: [
     'Choose a new password',
-    'Use a password you haven’t used with SellerScope.',
+    'Use a password you haven’t used with Kazlytics.',
     'Set new password',
   ],
 } as const
@@ -71,10 +72,14 @@ const success = {
 export function Brand() {
   return (
     <div className="brand">
-      <span className="brand-mark">
-        <Compass size={23} aria-hidden strokeWidth={2.2} />
-      </span>
-      <span>SellerScope</span>
+      <img
+        className="brand-mark"
+        src="/kazlytics/logo.svg"
+        alt=""
+        width={40}
+        height={40}
+      />
+      <span>Kazlytics</span>
     </div>
   )
 }
@@ -138,9 +143,11 @@ export function AuthPage({ mode }: { mode: Mode }) {
             body: parsed.data,
           }),
         )
+        track('login')
         navigate('/app', { replace: true })
       } else {
         await api('/auth/' + paths[mode], { method: 'POST', body: parsed.data })
+        if (mode === 'signup') track('sign_up')
         setNotice(success[mode])
         setSent(true)
         if (!needsEmail) navigate(location.pathname, { replace: true })
@@ -201,6 +208,17 @@ export function AuthPage({ mode }: { mode: Mode }) {
               <CircleCheck size={17} aria-hidden /> {notice}
             </Notice>
           )}
+          {mode === 'signup' && (
+            <p className="auth-links">
+              <a href="/terms">Terms</a> · <a href="/privacy">Privacy policy</a>
+            </p>
+          )}
+          <p className="auth-links">
+            <a href="/">Kazlytics home</a> ·{' '}
+            <button className="privacy-link" type="button" data-cookie-settings>
+              Cookie settings
+            </button>
+          </p>
           {invalidLink && !sent && (
             <Notice kind="alert">
               This link is invalid. Request a new one.
@@ -285,7 +303,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
                 </a>
               )}
               <p className="auth-links">
-                New to SellerScope? <Link to="/signup">Create an account</Link>
+                New to Kazlytics? <Link to="/signup">Create an account</Link>
               </p>
               <p className="auth-links">
                 <Link to="/resend-verification">Resend verification email</Link>

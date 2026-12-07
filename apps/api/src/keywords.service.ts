@@ -6,6 +6,7 @@ import {
   keywordModelVersion,
   keywordScope,
   normalizeKeyword,
+  plans,
 } from '@sellerscope/shared'
 import type {
   KeywordDetails,
@@ -15,6 +16,9 @@ import type {
   KeywordSearch,
   TrendPoint,
 } from '@sellerscope/shared'
+import { z } from 'zod'
+import { ownerPlan, paidResearchOwner } from './entitlements.js'
+import { recordExport } from './export-usage.js'
 import { problem } from './http.js'
 import { Cache, Database } from './infra.js'
 import { KeywordProvider, demoSuggestions } from './keyword-provider.js'
@@ -23,6 +27,7 @@ import { metricSummary, relatedKeywords, utcDay } from './keyword-estimates.js'
 const hash = (input: unknown) =>
   createHash('sha256').update(JSON.stringify(input)).digest('hex')
 const ttl = 900
+const cachedTerms = z.array(z.string().max(100)).max(60)
 const perPage = 25
 const snapshotJson = (input: unknown) => input as Prisma.InputJsonValue
 const missing = () =>
@@ -87,6 +92,7 @@ const matches = (row: KeywordRow, filter: KeywordSearch) =>
 
 @Injectable()
 export class KeywordsService {
+  private readonly optimizerInFlight = new Map<string, Promise<string[]>>()
   private readonly inFlight = new Map<string, Promise<KeywordRow[]>>()
   constructor(
     private readonly db: Database,
@@ -101,15 +107,8 @@ export class KeywordsService {
     return { source: this.source, categories: await this.provider.options() }
   }
 
-  async plan(userId: string) {
-    return (
-      (
-        await this.db.subscription.findUnique({
-          where: { userId },
-          select: { plan: true },
-        })
-      )?.plan ?? 'FREE'
-    )
+  async plan(userId: string, db: Prisma.TransactionClient = this.db) {
+    return ownerPlan(db, userId)
   }
 
   async resolve(
@@ -355,13 +354,14 @@ export class KeywordsService {
       this.load(filter.q, keywordScope.parse(filter)),
     ])
     if (all[0]) await this.grant(userId, all[0].id)
-    if (plan !== 'FREE' && all.length > 1)
+    const { researchRows, exportCsv } = plans[plan]
+    if (researchRows === null && all.length > 1)
       await this.db.keywordAccess.createMany({
         data: all.slice(1).map((row) => ({ userId, keywordId: row.id })),
         skipDuplicates: true,
       })
     const accessible = this.ordered(
-      plan === 'FREE' ? all.slice(0, 1) : all,
+      researchRows === null ? all : all.slice(0, researchRows),
       filter,
     )
     const { cursor, ...criteria } = filter
@@ -375,18 +375,19 @@ export class KeywordsService {
     const offset = cursor ? Number(cursor.split('.')[1]) : 0
     return {
       rows: accessible.slice(offset, offset + perPage),
-      locked: plan === 'FREE' ? Math.max(0, all.length - 1) : 0,
+      locked:
+        researchRows === null ? 0 : Math.max(0, all.length - researchRows),
       nextCursor:
         offset + perPage < accessible.length
           ? key + '.' + (offset + perPage)
           : null,
-      canExport: plan === 'GROWTH' || plan === 'PRO',
+      canExport: exportCsv,
     }
   }
 
   async export(userId: string, filter: KeywordSearch) {
     const plan = await this.plan(userId)
-    if (plan !== 'GROWTH' && plan !== 'PRO')
+    if (!plans[plan].exportCsv)
       throw problem(
         403,
         'KEYWORD_EXPORT_PLAN',
@@ -405,6 +406,7 @@ export class KeywordsService {
         '"'
       )
     }
+    await recordExport(this.db, userId)
     return [
       'Keyword,Est. monthly searches,Est. clicks,Competition score,Observed matches,Niche score,Source',
       ...rows.map((row) =>
@@ -536,6 +538,52 @@ export class KeywordsService {
     })
   }
 
+  optimizerTerms(query: string) {
+    const scope: KeywordScope = {
+      country: 'US',
+      language: 'en',
+      category: 'all',
+    }
+    const key = 'optimizer:terms:' + this.cacheKey(query, scope)
+    const active = this.optimizerInFlight.get(key)
+    if (active) return active
+    const request = this.loadOptimizerTerms(query, scope, key).finally(() =>
+      this.optimizerInFlight.delete(key),
+    )
+    this.optimizerInFlight.set(key, request)
+    return request
+  }
+
+  private async loadOptimizerTerms(
+    query: string,
+    scope: KeywordScope,
+    key: string,
+  ) {
+    const cached = await this.cache.get(key).catch(() => null)
+    if (cached) {
+      try {
+        const terms = cachedTerms.safeParse(JSON.parse(cached))
+        if (terms.success) return terms.data
+      } catch {
+        // Rebuild an unreadable cache entry from the provider.
+      }
+    }
+    const sample = await this.provider.observation(query, scope)
+    const terms = relatedKeywords(query, sample.listings).filter(
+      (term) => term.length >= 2,
+    )
+    await this.cache
+      .set(key, JSON.stringify(terms), 'EX', ttl)
+      .catch(() => undefined)
+    return terms
+  }
+
+  async watchDemand(userId: string, id: string) {
+    const record = await this.resolve(userId, id)
+    const rows = await this.load(record.normalized, scopeOf(record))
+    return rows.find((row) => row.keyword === record.normalized)?.demand ?? null
+  }
+
   async snapshotTracked() {
     const claim = 'keywords:daily:cycle'
     if (!(await this.cache.set(claim, '1', 'EX', 55, 'NX'))) return
@@ -548,11 +596,7 @@ export class KeywordsService {
             OR: [
               { unlockedFree: true },
               {
-                user: {
-                  subscription: {
-                    is: { plan: { in: ['STARTER', 'GROWTH', 'PRO'] } },
-                  },
-                },
+                user: paidResearchOwner,
               },
             ],
           },

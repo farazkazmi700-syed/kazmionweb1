@@ -10,4 +10,4 @@
 | Stripe test keys and signing secret | Checkout, Portal and signed webhook verification with Stripe | Use fixtures and a development simulator. Keep real checkout disabled until configured. |
 | GitHub write access and Windows drive access | Remote push, phase review PR, Windows project folder | Keep a local Git commit and provide a portable source ZIP. GitHub writes returned HTTP 403 for the existing target repository. |
 
-The managed executor hit its disk limit during the Docker app image build. The web, API, worker and MCP shell passed process-level checks using Compose dependencies. The CI workflow includes one-command container verification.
+The managed executor hit its disk limit during the original Docker app image build. The December 6 audit built a fresh image and verified the full stack on Windows Docker Desktop. The CI workflow includes the same container readiness checks.

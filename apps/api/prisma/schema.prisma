@@ -39,23 +39,37 @@ enum TokenPurpose {
 }
 
 model User {
-  id              String        @id @default(uuid()) @db.Uuid
-  email           String        @unique
-  passwordHash    String?
-  emailVerifiedAt DateTime?
-  role            Role          @default(USER)
-  createdAt       DateTime      @default(now())
-  accounts        Account[]
-  sessions        Session[]
-  tokens          AuthToken[]
-  shops           Shop[]
-  subscription    Subscription?
-  apiTokens       ApiToken[]
+  planOverride      Plan?
+  displayName       String?
+  watchEmailEnabled Boolean       @default(true)
+  exportUsage       ExportUsage[]
+  id                String        @id @default(uuid()) @db.Uuid
+  email             String        @unique
+  passwordHash      String?
+  emailVerifiedAt   DateTime?
+  role              Role          @default(USER)
+  createdAt         DateTime      @default(now())
+  accounts          Account[]
+  sessions          Session[]
+  tokens            AuthToken[]
+  shops             Shop[]
+  subscription      Subscription?
+  apiTokens         ApiToken[]
 
   keywordFolders       KeywordFolder[]
   keywordLists         KeywordList[]
   keywordAccess        KeywordAccess[]
   savedKeywordSearches SavedKeywordSearch[]
+
+  marketGrants MarketResearchGrant[]
+  productLists ProductList[]
+  marketWatch  MarketWatch[]
+
+  watchDemoDay           DateTime?
+  watchDigests           WatchDigest[]
+  optimizerCredits       OptimizerCreditUse[]
+  assistantConversations AssistantConversation[]
+  creditLedger           CreditLedger[]
 
   @@map("users")
 }
@@ -118,6 +132,9 @@ model AuthToken {
 }
 
 model Subscription {
+  checkoutKey          String?   @db.Uuid
+  checkoutOffer        String?
+  checkoutUntil        DateTime?
   userId               String    @id @db.Uuid
   user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   plan                 Plan      @default(FREE)
@@ -128,6 +145,44 @@ model Subscription {
   updatedAt            DateTime  @updatedAt
 
   @@map("subscriptions")
+}
+
+model BillingEvent {
+  id          String   @id
+  type        String
+  processedAt DateTime @default(now())
+
+  @@map("billing_events")
+}
+
+model ExportUsage {
+  userId String   @db.Uuid
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  week   DateTime @db.Date
+  count  Int      @default(0)
+
+  @@id([userId, week])
+  @@map("export_usage")
+}
+
+model AdminAuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  actorId   String?  @db.Uuid
+  subjectId String?  @db.Uuid
+  action    String
+  detail    String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("admin_audit_log")
+}
+
+model FeatureFlag {
+  key       String   @id
+  enabled   Boolean
+  updatedAt DateTime @updatedAt
+
+  @@map("feature_flags")
 }
 
 enum ShopSyncStatus {
@@ -164,6 +219,7 @@ model Shop {
   syncStartedAt     DateTime?
   syncRequestedAt   DateTime?
   ledgerEntries     ShopLedgerEntry[]
+  podConnections    PodConnection[]
   reviews           ShopReview[]
 
   @@unique([userId, id])
@@ -184,7 +240,12 @@ model Listing {
   currency   String   @db.Char(3)
   syncedAt   DateTime
 
+  description String?
+  imageCount  Int?
+  costs       ListingCost[]
+
   @@unique([userId, shopId, externalId])
+  @@unique([userId, shopId, id])
   @@map("listings")
 }
 
@@ -196,11 +257,14 @@ model Order {
   externalId      String
   currency        String      @db.Char(3)
   netRevenueMinor BigInt
+  saleEligible    Boolean?
   orderedAt       DateTime
   items           OrderItem[]
   fees            Fee[]
+  podCharges      PodCharge[]
 
   @@unique([userId, id])
+  @@unique([userId, shopId, id])
   @@unique([userId, shopId, externalId])
   @@index([userId, shopId, orderedAt])
   @@map("orders")
@@ -335,6 +399,8 @@ model ShopLedgerEntry {
   postedAt      DateTime
 
   @@unique([userId, shopId, externalId])
+  @@index([userId, shopId, currency, postedAt])
+  @@index([userId, shopId, currency, referenceType, referenceId, postedAt])
   @@map("shop_ledger_entries")
 }
 
@@ -421,4 +487,256 @@ model SavedKeywordSearch {
 
   @@unique([userId, name])
   @@map("saved_keyword_searches")
+}
+
+enum MarketEntity {
+  PRODUCT
+  SHOP
+}
+
+model MarketResearchGrant {
+  userId       String       @db.Uuid
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind         MarketEntity
+  itemId       String       @db.VarChar(40)
+  unlockedFree Boolean      @default(false)
+
+  @@id([userId, kind, itemId])
+  @@map("market_research_grants")
+}
+
+model ProductList {
+  id     String            @id @default(uuid()) @db.Uuid
+  userId String            @db.Uuid
+  user   User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name   String            @db.VarChar(80)
+  items  ProductListItem[]
+
+  @@unique([userId, id])
+  @@unique([userId, name])
+  @@map("product_lists")
+}
+
+model ProductListItem {
+  userId    String      @db.Uuid
+  listId    String      @db.Uuid
+  list      ProductList @relation(fields: [userId, listId], references: [userId, id], onDelete: Cascade)
+  productId String      @db.VarChar(40)
+  title     String      @db.VarChar(600)
+  addedAt   DateTime    @default(now())
+
+  @@id([userId, listId, productId])
+  @@map("product_list_items")
+}
+
+enum WatchTarget {
+  SHOP
+  PRODUCT
+  KEYWORD
+}
+
+enum WatchChangeType {
+  NEW_LISTING
+  PRICE_CHANGE
+  SALES_DELTA
+  TAG_CHANGE
+  DEMAND_CHANGE
+}
+
+enum WatchDigestStatus {
+  RESERVED
+  SENT
+  FAILED
+}
+
+model MarketWatch {
+  id             String          @unique @default(uuid()) @db.Uuid
+  userId         String          @db.Uuid
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind           WatchTarget     @default(SHOP)
+  targetId       String          @map("shopId") @db.VarChar(40)
+  name           String          @db.VarChar(600)
+  createdAt      DateTime        @default(now())
+  lastObservedOn DateTime?
+  nextCheckAt    DateTime        @default(now())
+  inApp          Boolean         @default(true)
+  email          Boolean         @default(false)
+  snapshots      WatchSnapshot[]
+  events         WatchChange[]
+
+  @@id([userId, kind, targetId])
+  @@unique([userId, id])
+  @@index([nextCheckAt, id])
+  @@map("market_watch")
+}
+
+model WatchSnapshot {
+  userId     String      @db.Uuid
+  watchId    String      @db.Uuid
+  watch      MarketWatch @relation(fields: [userId, watchId], references: [userId, id], onDelete: Cascade)
+  observedOn DateTime
+  evidence   Json
+
+  @@id([userId, watchId, observedOn])
+  @@map("watch_snapshots")
+}
+
+model WatchChange {
+  id         String          @id @default(uuid()) @db.Uuid
+  userId     String          @db.Uuid
+  watchId    String          @db.Uuid
+  watch      MarketWatch     @relation(fields: [userId, watchId], references: [userId, id], onDelete: Cascade)
+  observedOn DateTime
+  eventKey   String          @db.VarChar(80)
+  type       WatchChangeType
+  title      String          @db.VarChar(600)
+  before     String?
+  after      String?
+  notified   Boolean         @default(false)
+  readAt     DateTime?
+
+  @@unique([userId, watchId, observedOn, eventKey])
+  @@index([userId, observedOn, id])
+  @@index([userId, watchId, type, observedOn, id])
+  @@index([userId, type, observedOn, id])
+  @@map("change_events")
+}
+
+model WatchDigest {
+  userId String            @db.Uuid
+  user   User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day    DateTime
+  status WatchDigestStatus @default(RESERVED)
+
+  @@id([userId, day])
+  @@map("watch_digests")
+}
+
+model OptimizerCreditUse {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @db.Uuid
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  requestKey  String   @db.Uuid
+  fingerprint String   @db.VarChar(64)
+  week        DateTime
+  expiresAt   DateTime
+  result      Json?
+
+  @@unique([userId, requestKey])
+  @@index([userId, week])
+  @@map("optimizer_credit_uses")
+}
+
+model AssistantConversation {
+  id        String          @id @default(uuid()) @db.Uuid
+  userId    String          @db.Uuid
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  updatedAt DateTime        @updatedAt
+  turns     AssistantTurn[]
+  charges   CreditLedger[]
+
+  @@index([userId, updatedAt])
+  @@map("assistant_conversations")
+}
+
+model AssistantTurn {
+  id             String                @id @default(uuid()) @db.Uuid
+  conversationId String                @db.Uuid
+  conversation   AssistantConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  requestKey     String                @db.Uuid
+  fingerprint    String
+  prompt         String
+  answer         Json
+  createdAt      DateTime              @default(now())
+
+  @@unique([conversationId, requestKey])
+  @@index([conversationId, createdAt, id])
+  @@map("assistant_turns")
+}
+
+model CreditLedger {
+  id             String                 @id @default(uuid()) @db.Uuid
+  userId         String                 @db.Uuid
+  user           User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversationId String?                @db.Uuid
+  conversation   AssistantConversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  key            String
+  fingerprint    String
+  plan           Plan
+  week           DateTime               @db.Date
+  expiresAt      DateTime
+  completedAt    DateTime?
+  result         Json?
+
+  @@unique([userId, key])
+  @@index([userId, week])
+  @@index([conversationId])
+  @@map("credit_ledger")
+}
+
+model ListingCost {
+  userId      String   @db.Uuid
+  shopId      String   @db.Uuid
+  listingId   String   @db.Uuid
+  listing     Listing  @relation(fields: [userId, shopId, listingId], references: [userId, shopId, id], onDelete: Cascade)
+  currency    String   @db.Char(3)
+  unitMinor   BigInt
+  effectiveOn DateTime @db.Date
+
+  @@id([userId, shopId, listingId, effectiveOn])
+  @@map("listing_costs")
+}
+
+model FxRate {
+  day       DateTime @db.Date
+  quote     String   @db.Char(3)
+  units     BigInt
+  source    String   @db.VarChar(30)
+  fetchedAt DateTime @default(now())
+
+  @@id([day, quote])
+  @@map("fx_rates")
+}
+
+enum PodVendor {
+  PRINTIFY
+  PRINTFUL
+}
+
+model PodConnection {
+  id           String      @id @default(uuid()) @db.Uuid
+  userId       String      @db.Uuid
+  shopId       String      @db.Uuid
+  shop         Shop        @relation(fields: [userId, shopId], references: [userId, id], onDelete: Cascade)
+  vendor       PodVendor
+  store        String      @db.VarChar(30)
+  currency     String      @db.Char(3)
+  secret       String?
+  position     Int         @default(0)
+  version      Int         @default(0)
+  lastSyncedAt DateTime?
+  charges      PodCharge[]
+
+  @@unique([userId, shopId, vendor, store])
+  @@unique([userId, shopId, id])
+  @@map("pod_connections")
+}
+
+model PodCharge {
+  userId        String        @db.Uuid
+  shopId        String        @db.Uuid
+  connectionId  String        @db.Uuid
+  connection    PodConnection @relation(fields: [userId, shopId, connectionId], references: [userId, shopId, id], onDelete: Cascade)
+  orderId       String        @db.Uuid
+  order         Order         @relation(fields: [userId, shopId, orderId], references: [userId, shopId, id], onDelete: Cascade)
+  vendorOrder   String        @db.VarChar(80)
+  currency      String        @db.Char(3)
+  units         Int
+  cogsMinor     BigInt
+  shippingMinor BigInt
+
+  @@id([userId, shopId, connectionId, vendorOrder])
+  @@index([userId, shopId, orderId])
+  @@map("pod_charges")
 }

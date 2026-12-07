@@ -9,5 +9,7 @@ const app = await NestFactory.create(AppModule, {
   bodyParser: false,
   abortOnError: false,
 })
+if (config.TRUST_PROXY_HOPS)
+  app.getHttpAdapter().getInstance().set('trust proxy', config.TRUST_PROXY_HOPS)
 configure(app)
 await app.listen(config.PORT, '0.0.0.0')

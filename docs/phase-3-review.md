@@ -11,7 +11,7 @@ Phase 3 adds Keyword Finder, keyword detail pages, a private research library, d
 - [x] Server-side Free row selection, detail grants and export entitlements.
 - [x] Redis and PostgreSQL cache expiration, trigram suggestions and the demo search latency gate.
 - [ ] Live Etsy observations against an approved app.
-- [ ] Phase approval.
+- [x] Approval to begin Phase 4.
 
 ## Verification
 

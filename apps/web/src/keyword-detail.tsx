@@ -11,6 +11,7 @@ import {
   useSearchParams,
 } from 'react-router-dom'
 import { useAuth } from './auth'
+import { WatchTargetButton } from './watch-ui'
 import { numeral, parameters, price, useKeywordLibrary } from './keyword-ui'
 
 export function KeywordDetail() {
@@ -81,19 +82,26 @@ export function KeywordDetail() {
                 {row.confidence} confidence
               </p>
             </div>
-            <Button
-              tone={tracked ? 'outline' : 'primary'}
-              disabled={mutation.isPending}
-              onClick={() =>
-                mutation.mutate({
-                  path: '/keywords/' + row.id + '/tracking',
-                  options: { method: 'PUT', body: { enabled: !tracked } },
-                })
-              }
-            >
-              <Bookmark size={17} aria-hidden />
-              {tracked ? 'Stop tracking' : 'Track keyword'}
-            </Button>
+            <div className="keyword-controls">
+              <Button
+                tone={tracked ? 'outline' : 'primary'}
+                disabled={mutation.isPending}
+                onClick={() =>
+                  mutation.mutate({
+                    path: '/keywords/' + row.id + '/tracking',
+                    options: { method: 'PUT', body: { enabled: !tracked } },
+                  })
+                }
+              >
+                <Bookmark size={17} aria-hidden />
+                {tracked ? 'Stop tracking' : 'Track keyword'}
+              </Button>
+              <WatchTargetButton
+                kind="KEYWORD"
+                id={row.id}
+                name={row.keyword}
+              />
+            </div>
           </div>
           {mutation.isError && (
             <Notice kind="alert">{mutation.error.message}</Notice>

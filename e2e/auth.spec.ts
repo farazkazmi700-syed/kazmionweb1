@@ -21,8 +21,8 @@ async function messageLink(
       }
       const subject =
         kind === 'verify-email'
-          ? 'Verify your SellerScope email'
-          : 'Reset your SellerScope password'
+          ? 'Verify your Kazlytics email'
+          : 'Reset your Kazlytics password'
       message =
         results.messages.find((candidate) => candidate.Subject === subject)
           ?.ID ?? ''

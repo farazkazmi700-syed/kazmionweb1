@@ -4,9 +4,12 @@ import { Prisma } from '@prisma/client'
 import type { Shop } from '@prisma/client'
 import { z } from 'zod'
 import { KeywordProvider } from './keyword-provider.js'
+import { MarketProvider } from './market-provider.js'
+import { MarketService } from './market.service.js'
+import { WatchService } from './watch.service.js'
 import { KeywordsService } from './keywords.service.js'
 import { readConfig } from './config.js'
-import { Cache, Database } from './infra.js'
+import { Cache, Database, Mailer } from './infra.js'
 import {
   currency,
   EtsyAuthorization,
@@ -65,6 +68,8 @@ const listingSchema = z.object({
   shop_id: etsyId,
   title: z.string().max(500),
   tags: z.array(z.string()).nullish(),
+  description: z.string().nullish(),
+  images: z.array(z.unknown()).max(50).nullish(),
   price: moneySchema,
 })
 const transactionSchema = z.object({
@@ -119,6 +124,8 @@ const listingChange =
     const fields = {
       title: row.title,
       tags: row.tags ?? [],
+      description: row.description?.slice(0, 14000),
+      imageCount: row.images?.length,
       priceMinor: row.price.minor,
       currency: row.price.code,
       syncedAt: at,
@@ -148,6 +155,7 @@ const receiptChange =
     const fields = {
       orderedAt: row.created_timestamp,
       netRevenueMinor: revenue,
+      saleEligible: eligible,
       currency: row.grandtotal.code,
     }
     const order = await tx.order.upsert({
@@ -220,7 +228,7 @@ const apply =
   }
 
 function demoPage(shop: Shop): Page {
-  const at = new Date('2025-04-07T12:00:00Z')
+  const at = shop.createdAt
   const listingId = '1000001'
   const price = { minor: 2400n, code: 'USD' }
   switch (shop.syncStep) {
@@ -245,6 +253,9 @@ function demoPage(shop: Shop): Page {
             shop_id: shop.externalId,
             title: 'Botanical stationery set',
             tags: ['stationery', 'botanical'],
+            description:
+              'Botanical stationery set with illustrated cards and envelopes for personal notes.',
+            images: [{}, {}],
             price,
           },
           at,
@@ -337,6 +348,7 @@ async function realPage(
     }
     case 1: {
       query.set('state', listingStates[shop.syncWindow])
+      query.set('includes', 'Images')
       const result = page(
         listingSchema,
         await client.read(path + '/listings', token, query),
@@ -508,11 +520,31 @@ export async function startShopWorker() {
   await db.onModuleInit()
   await cache.onModuleInit()
   const client = new EtsyClient(config, cache)
-  const keywords = new KeywordsService(
+  const keywordProvider = new KeywordProvider(client, cache)
+  const keywords = new KeywordsService(db, cache, keywordProvider)
+  const marketProvider = new MarketProvider(client, keywordProvider, cache, db)
+  const market = new MarketService(config, db, marketProvider, keywords)
+  const watch = new WatchService(
+    config,
     db,
     cache,
-    new KeywordProvider(client, cache),
+    marketProvider,
+    market,
+    keywords,
+    new Mailer(config),
   )
+  let watching: Promise<void> | undefined
+  const observeWatch = () => {
+    if (watching || config.NODE_ENV === 'test') return
+    watching = watch
+      .daily()
+      .catch(() => console.warn('Competitor watch cycle unavailable'))
+      .finally(() => {
+        watching = undefined
+      })
+  }
+  const watchScheduler = setInterval(observeWatch, 60_000)
+  observeWatch()
   let observing: Promise<void> | undefined
   const observe = () => {
     if (observing || config.NODE_ENV === 'test') return
@@ -619,6 +651,8 @@ export async function startShopWorker() {
   return async () => {
     clearInterval(scheduler)
     clearInterval(keywordScheduler)
+    clearInterval(watchScheduler)
+    await watching
     await observing
     await scanning
     await worker.close()

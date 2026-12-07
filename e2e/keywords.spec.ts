@@ -77,9 +77,9 @@ test('researches, filters, saves, exports and tracks a keyword', async ({
     await page.getByRole('button', { name: 'Export CSV' }).click()
     const artifact = await pending
     expect(artifact.suggestedFilename()).toBe('sellerscope-keywords.csv')
-    expect(await readFile(await artifact.path(), 'utf8')).toContain(
-      'Est. monthly searches',
-    )
+    const csvPath = info.outputPath('keyword-export.csv')
+    await artifact.saveAs(csvPath)
+    expect(await readFile(csvPath, 'utf8')).toContain('Est. monthly searches')
     await page.getByRole('link', { name: 'Keyword library' }).click()
     await page.getByRole('button', { name: 'Rename Ceramic demand' }).click()
     await page.getByLabel('Search name').fill('Ceramic ideas')

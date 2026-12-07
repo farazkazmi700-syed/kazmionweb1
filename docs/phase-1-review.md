@@ -9,7 +9,7 @@
 - [x] Rotating sessions, replay rejection, account lockout, per-device and all-device revocation.
 - [x] Google OAuth with PKCE, verified email linking and a local identity provider fixture.
 - [x] Authenticated application shell, admin route guard, command palette, themes and responsive navigation.
-- [ ] Full Docker image build and startup on a host with available disk space.
+- [x] Full Docker image build and startup on a host with available disk space.
 - [x] Approval to begin Phase 2.
 
 The shop indicator and AI credit display reflect the features scheduled for later phases. The queue worker can run a system job. MCP currently exposes service liveness.
@@ -24,7 +24,7 @@ The shop indicator and AI credit display reflect the features scheduled for late
 | Playwright | Four passed for email workflows, mock Google linking, OAuth state validation and auth accessibility. |
 | Accessibility | No serious or critical axe findings on the six auth layouts tested. Mobile sign-in, workspace and session screenshots are produced by the browser suite. |
 | Service smoke | Web proxy, API readiness, demo sign-in, BullMQ job completion and MCP liveness passed with Compose PostgreSQL, Redis 7.2 and Mailpit. |
-| Full Docker build | Compose configuration validated. The managed executor ran out of disk space during the app image build. CI includes the complete startup and readiness check. |
+| Full Docker build | The December 6 audit built a fresh image with the frozen lockfile and started all seven services through Compose. The web, API readiness and MCP liveness endpoints returned HTTP 200. |
 | Dependency audit | Zero high or critical findings. One moderate advisory remains for the specified NestJS major. |
 
 ## Review notes

@@ -1,0 +1,2 @@
+[  569162ms] [ERROR] Failed to load resource: the server responded with a status of 403 (Forbidden) @ http://127.0.0.1:5173/api/v1/auth/refresh:1
+[  577749ms] [ERROR] Failed to load resource: the server responded with a status of 403 (Forbidden) @ http://127.0.0.1:5173/api/v1/auth/refresh:1

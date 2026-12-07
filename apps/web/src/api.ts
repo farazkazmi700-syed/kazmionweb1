@@ -12,7 +12,8 @@ export class ApiFailure extends Error {
 export type RequestOptions = {
   method?: string
   body?: unknown
-  responseType?: 'text'
+  responseType?: 'text' | 'stream'
+  signal?: AbortSignal
 }
 
 export async function api<T>(
@@ -21,11 +22,14 @@ export async function api<T>(
 ) {
   const headers = new Headers({
     Accept:
-      options.responseType === 'text'
-        ? 'text/csv, application/json'
-        : 'application/json',
+      options.responseType === 'stream'
+        ? 'application/x-ndjson, application/json'
+        : options.responseType === 'text'
+          ? 'text/csv, application/json'
+          : 'application/json',
   })
-  if (options.body !== undefined)
+  const form = options.body instanceof FormData ? options.body : undefined
+  if (options.body !== undefined && !form)
     headers.set('Content-Type', 'application/json')
   if (options.token) headers.set('Authorization', 'Bearer ' + options.token)
   let response
@@ -34,8 +38,10 @@ export async function api<T>(
       method: options.method ?? 'GET',
       headers,
       credentials: 'same-origin',
+      signal: options.signal,
       body:
-        options.body === undefined ? undefined : JSON.stringify(options.body),
+        form ??
+        (options.body === undefined ? undefined : JSON.stringify(options.body)),
     })
   } catch {
     throw new ApiFailure(0)
@@ -43,6 +49,8 @@ export async function api<T>(
   if (response.status === 204) return undefined as T
   if (response.ok && options.responseType === 'text')
     return (await response.text()) as T
+  if (response.ok && options.responseType === 'stream' && response.body)
+    return response.body as T
   const envelope = await response.json().catch(() => null)
   if (!response.ok || !envelope || !('data' in envelope))
     throw new ApiFailure(response.status, envelope?.error)

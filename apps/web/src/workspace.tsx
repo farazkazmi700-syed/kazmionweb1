@@ -1,22 +1,22 @@
 import { useEffect, useState } from 'react'
-import type { LucideIcon } from 'lucide-react'
 import {
   ArrowRight,
   BarChart3,
+  Bell,
+  Sparkles,
   ChevronDown,
   Compass,
+  PackageSearch,
   Ellipsis,
   KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
   Monitor,
-  Moon,
   Search,
   Settings,
   ShieldCheck,
   Store,
-  Sun,
   Wallet,
 } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -28,30 +28,26 @@ import {
   Skeleton,
   Table,
 } from '@sellerscope/ui'
-import type { SessionItem } from '@sellerscope/shared'
+import type { OptimizerCredits, SessionItem } from '@sellerscope/shared'
 import { Link, Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { api } from './api'
 import { useAuth } from './auth'
 import { Brand } from './auth-pages'
+import { AccountProfile } from './account-profile'
 import { ShopSwitcher, useShopWorkspace } from './shops'
 
 const nav = [
   { label: 'Overview', path: '/app', icon: LayoutDashboard },
   { label: 'Keyword Finder', path: '/app/keywords', icon: BarChart3 },
+  { label: 'Product Finder', path: '/app/products', icon: PackageSearch },
+  { label: 'Shop Finder', path: '/app/market-shops', icon: Store },
+  { label: 'Listing Optimizer', path: '/app/optimizer', icon: Sparkles },
+  { label: 'Competitor Watch', path: '/app/watch', icon: Bell },
+  { label: 'Profit reports', path: '/app/profit', icon: Wallet },
+  { label: 'Seller assistant', path: '/app/assistant', icon: Sparkles },
   { label: 'Connected shops', path: '/app/shops', icon: Store },
+  { label: 'Billing and usage', path: '/app/billing', icon: Wallet },
   { label: 'Account settings', path: '/app/settings', icon: Settings },
-]
-const planned = [
-  {
-    label: 'Product and shop research',
-    description: 'Explore listings and shops in your niche.',
-    icon: BarChart3,
-  },
-  {
-    label: 'Profit reporting',
-    description: 'See your revenue, costs, and profit in one place.',
-    icon: Wallet,
-  },
 ]
 const localTime = (value: string) =>
   new Date(value).toLocaleString(undefined, {
@@ -77,18 +73,26 @@ export function Workspace() {
   const auth = useAuth()
   const navigate = useNavigate()
   const queries = useQueryClient()
+  const credits = useQuery({
+    queryKey: ['optimizer-credits', auth.user?.id],
+    queryFn: () => auth.request<OptimizerCredits>('/optimizer/credits'),
+  })
+  const alerts = useQuery({
+    queryKey: ['watch-alerts', auth.user?.id],
+    queryFn: () => auth.request<{ count: number }>('/watch/alerts'),
+    refetchInterval: 60_000,
+  })
   const [collapsed, setCollapsed] = useState(false)
   const [mobile, setMobile] = useState(false)
   const [palette, setPalette] = useState(false)
   const [search, setSearch] = useState('')
   const [userMenu, setUserMenu] = useState(false)
-  const [theme, setTheme] = useState(
-    document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
-  )
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme
-    localStorage.setItem('sellerscope-theme', theme)
-  }, [theme])
+  const appearance = (
+    window as Window & {
+      kazlyticsTheme?: { get: () => string; set: (value: string) => void }
+    }
+  ).kazlyticsTheme
+  const [theme, setTheme] = useState(appearance?.get() ?? 'system')
 
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
@@ -125,6 +129,7 @@ export function Workspace() {
     </nav>
   )
   const user = auth.user!
+  const initials = user.email.slice(0, 2).toUpperCase()
 
   return (
     <div className={`workspace ${collapsed ? 'workspace--collapsed' : ''}`}>
@@ -132,7 +137,7 @@ export function Workspace() {
         Skip to content
       </a>
       <aside className="sidebar">
-        <Link className="sidebar-brand" to="/app" aria-label="SellerScope home">
+        <Link className="sidebar-brand" to="/app" aria-label="Kazlytics home">
           <Brand />
         </Link>
         {renderNav()}
@@ -160,6 +165,7 @@ export function Workspace() {
           </Button>
           <button
             className="top-search"
+            aria-keyshortcuts="Control+K Meta+K"
             type="button"
             onClick={() => setPalette(true)}
           >
@@ -171,34 +177,48 @@ export function Workspace() {
             <ShopSwitcher workspace={shops} />
             <span
               className="credits"
-              title="AI credits become available with the assistant"
+              title="Credits reset weekly on Monday UTC"
             >
-              AI credits <strong>—</strong>
+              AI credits <strong>{credits.data?.remaining ?? '—'}</strong>
             </span>
-            <Button
-              tone="quiet"
-              className="icon-button"
+            <Link
+              className="ss-button ss-button--quiet icon-button phase5-alert-icon"
+              to="/app/watch"
               aria-label={
-                theme === 'light' ? 'Use dark theme' : 'Use light theme'
+                alerts.data?.count
+                  ? alerts.data.count + ' unread watch alerts'
+                  : 'Watch alerts'
               }
-              onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
             >
-              {theme === 'light' ? (
-                <Moon size={19} aria-hidden />
-              ) : (
-                <Sun size={19} aria-hidden />
+              <Bell size={18} aria-hidden />{' '}
+              {!!alerts.data?.count && (
+                <span aria-hidden>
+                  {alerts.data.count > 99 ? '99+' : alerts.data.count}
+                </span>
               )}
-            </Button>
+            </Link>
+            <label className="theme-control">
+              <span className="sr-only">Appearance</span>
+              <select
+                value={theme}
+                onChange={(event) => {
+                  setTheme(event.target.value)
+                  appearance?.set(event.target.value)
+                }}
+              >
+                <option value="system">System theme</option>
+                <option value="light">Light theme</option>
+                <option value="dark">Dark theme</option>
+              </select>
+            </label>
             <Button
               tone="quiet"
               className="profile-button"
-              aria-label="Account menu"
               aria-expanded={userMenu}
               onClick={() => setUserMenu(!userMenu)}
             >
-              <span className="avatar" aria-hidden>
-                {user.email.slice(0, 2).toUpperCase()}
-              </span>
+              <span className="avatar">{initials}</span>
+              <span className="sr-only">Account menu</span>
               <ChevronDown size={14} aria-hidden />
             </Button>
             {userMenu && (
@@ -223,6 +243,12 @@ export function Workspace() {
         </header>
         <main className="workspace-main" id="workspace-main">
           <Outlet context={shops} />
+          <footer className="workspace-footer">
+            <a href="/help">Help</a>
+            <button className="privacy-link" type="button" data-cookie-settings>
+              Cookie settings
+            </button>
+          </footer>
         </main>
       </div>
       <Dialog
@@ -280,27 +306,6 @@ export function Workspace() {
   )
 }
 
-function FeatureCard({
-  label,
-  description,
-  icon: Icon,
-}: {
-  label: string
-  description: string
-  icon: LucideIcon
-}) {
-  return (
-    <article className="feature-card">
-      <div className="feature-icon" aria-hidden>
-        <Icon size={21} />
-      </div>
-      <p className="status-label">Planned</p>
-      <h3>{label}</h3>
-      <p>{description}</p>
-    </article>
-  )
-}
-
 export function Overview() {
   return (
     <>
@@ -312,7 +317,7 @@ export function Overview() {
         </div>
         <div className="hero-copy">
           <p className="eyebrow">Account ready</p>
-          <h2>Your SellerScope workspace</h2>
+          <h2>Your Kazlytics workspace</h2>
           <p>
             Connect your shop and manage your account while research and
             reporting are added.
@@ -322,13 +327,15 @@ export function Overview() {
           </Link>
         </div>
       </section>
-      <section aria-labelledby="planned-heading">
-        <h2 id="planned-heading">Planned workspace tools</h2>
-        <div className="feature-grid">
-          {planned.map((feature) => (
-            <FeatureCard key={feature.label} {...feature} />
-          ))}
-        </div>
+      <section
+        className="feature-card"
+        aria-labelledby="workspace-profit-heading"
+      >
+        <h2 id="workspace-profit-heading">Shop profitability</h2>
+        <p>
+          Review synced sales and add product costs to understand your profit.
+        </p>
+        <Link to="/app/profit">Open Profit reports</Link>
       </section>
     </>
   )
@@ -379,6 +386,7 @@ export function AccountSettings() {
         <div>
           <h2 id="profile-title">Profile</h2>
           <p>{auth.user?.email}</p>
+          <AccountProfile />
         </div>
       </section>
       <section className="settings-card" aria-labelledby="shops-settings-title">
@@ -389,6 +397,8 @@ export function AccountSettings() {
           <h2 id="shops-settings-title">Shop access</h2>
           <p>
             <Link to="/app/shops">Manage connected shops</Link>
+            {' · '}
+            <Link to="/app/settings/connections">Manage assistant tokens</Link>
           </p>
         </div>
       </section>
@@ -481,23 +491,6 @@ export function AccountSettings() {
           </Button>
         </div>
       </Dialog>
-    </>
-  )
-}
-
-export function Admin() {
-  const auth = useAuth()
-  const status = useQuery({
-    queryKey: ['admin', auth.user?.id],
-    queryFn: () => auth.request('/admin/status'),
-    retry: false,
-  })
-  return (
-    <>
-      <h1>Admin</h1>
-      {status.isPending && <Skeleton label="Loading admin status" />}
-      {status.isSuccess && <Notice>Admin access is active.</Notice>}
-      {status.isError && <Notice kind="alert">{status.error.message}</Notice>}
     </>
   )
 }

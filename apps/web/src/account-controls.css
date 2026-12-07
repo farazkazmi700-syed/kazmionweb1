@@ -1,0 +1,48 @@
+.account-panel {
+  padding: clamp(12px, 3vw, 24px);
+  margin-bottom: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.account-form {
+  display: grid;
+  gap: 12px;
+  margin-block: 12px;
+}
+
+.account-metrics,
+.billing-plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  gap: 12px;
+}
+
+.account-panel dt {
+  color: var(--muted);
+}
+.account-panel dd {
+  margin: 0 0 8px;
+}
+.account-metrics dd {
+  font-weight: 700;
+  font-size: 1.25rem;
+}
+.billing-interval {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  margin-bottom: 16px;
+}
+.account-scroll {
+  overflow-x: auto;
+}

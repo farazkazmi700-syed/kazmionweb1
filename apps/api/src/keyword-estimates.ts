@@ -20,7 +20,8 @@ import type { MarketEvidence } from './keyword-provider.js'
 const round = (value: number | null) =>
   value === null ? null : Math.round(value)
 const monthKey = (date: Date) => date.toISOString().slice(0, 7)
-export const utcDay = () => new Date(new Date().toISOString().slice(0, 10))
+export const utcDay = (date = new Date()) =>
+  new Date(date.toISOString().slice(0, 10))
 export function monthKeys(now: Date) {
   return Array.from({ length: 12 }, (_, i) =>
     monthKey(

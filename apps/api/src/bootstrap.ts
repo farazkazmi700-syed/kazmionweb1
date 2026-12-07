@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { json } from 'express'
+import { json, raw } from 'express'
 import type { Request, Response, NextFunction } from 'express'
 import { Logger, type INestApplication } from '@nestjs/common'
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
@@ -34,14 +34,24 @@ export function configure(app: INestApplication) {
   )
   app.use((_request: Request, response: Response, next: NextFunction) => {
     response.setHeader('Cache-Control', 'no-store')
+    response.setHeader('X-Robots-Tag', 'noindex, nofollow')
+    response.setHeader('X-Frame-Options', 'DENY')
+    response.setHeader(
+      'Permissions-Policy',
+      'camera=(), microphone=(), geolocation=()',
+    )
     response.setHeader('X-Content-Type-Options', 'nosniff')
     response.setHeader('Referrer-Policy', 'no-referrer')
     next()
   })
+  app.use(
+    '/api/v1/billing/webhook',
+    raw({ type: 'application/json', limit: '64kb', inflate: false }),
+  )
   app.use(json({ limit: '16kb' }))
   app.useGlobalFilters(new ErrorFilter())
   const options = new DocumentBuilder()
-    .setTitle('SellerScope API')
+    .setTitle('Kazlytics API')
     .setVersion('1')
     .addBearerAuth()
     .build()

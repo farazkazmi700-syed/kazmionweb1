@@ -1,0 +1,149 @@
+.assistant-heading,
+.assistant-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.assistant-heading {
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.assistant-heading h1,
+.assistant-heading h2 {
+  margin: 0;
+}
+
+.assistant-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.assistant-panel {
+  min-width: 0;
+  padding: clamp(12px, 3vw, 24px);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+  margin-bottom: 16px;
+}
+
+.assistant-conversations,
+.assistant-token-list {
+  list-style: none;
+  padding: 0;
+}
+
+.assistant-conversations button {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius);
+  text-align: left;
+  cursor: pointer;
+}
+
+.assistant-conversations button[aria-current],
+.assistant-conversations button:hover:not(:disabled) {
+  background: var(--accent);
+}
+
+.assistant-turn {
+  padding-block: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.assistant-question {
+  padding: 10px 12px;
+  background: var(--accent);
+  border-radius: var(--radius);
+}
+
+.assistant-form {
+  display: grid;
+  gap: 10px;
+}
+
+form.assistant-form {
+  margin-block: 12px;
+}
+
+.assistant-form textarea,
+.assistant-form input:not([type='checkbox']) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--canvas);
+  border: 1px solid var(--control);
+  border-radius: var(--radius);
+}
+
+.assistant-form textarea {
+  resize: vertical;
+}
+
+.assistant-table {
+  overflow-x: auto;
+}
+
+.assistant-table table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.assistant-table th,
+.assistant-table td {
+  text-align: left;
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.assistant-table th {
+  overflow-wrap: normal;
+}
+
+.assistant-amount {
+  white-space: nowrap;
+}
+
+.assistant-sources {
+  display: grid;
+  gap: 8px;
+}
+
+.assistant-scopes {
+  display: grid;
+  gap: 10px;
+  border: 1px solid var(--line);
+}
+
+.assistant-scopes label,
+.assistant-token-list li {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 12px;
+}
+
+.assistant-token-list li {
+  border-top: 1px solid var(--line);
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 760px) {
+  .assistant-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
